@@ -16,10 +16,9 @@ namespace JambageCom\TtBoard\View;
 *  (at your option) any later version.
 *
 *  The GNU General Public License can be found at
-*  http://www.gnu.org/copyleft/gpl.html.
+*  http://gnu.org.
 *  A copy is found in the textfile GPL.txt and important notices to the license
 *  from the author is found in LICENSE.txt distributed with these scripts.
-*
 *
 *  This script is distributed in the hope that it will be useful,
 *  but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -28,104 +27,102 @@ namespace JambageCom\TtBoard\View;
 *
 *  This copyright notice MUST APPEAR in all copies of the script!
 ***************************************************************/
-/**
- *
- * Function library for a forum/board in tree or list style
- *
- * TypoScript config:
- * - See static_template 'plugin.tt_board_tree' and plugin.tt_board_list
- * - See TS_ref.pdf
- *
- * @author	Kasper Skårhøj  <kasperYYYY@typo3.com>
- * @author	Franz Holzinger <franz@ttproducts.de>
- */
-use TYPO3\CMS\Core\SingletonInterface;
-use TYPO3\CMS\Core\Service\MarkerBasedTemplateService;
-use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 
 use JambageCom\Div2007\Utility\ControlUtility;
 use JambageCom\Div2007\Utility\FrontendUtility;
 use JambageCom\Div2007\Utility\MarkerUtility;
-
 use JambageCom\TtBoard\Domain\Composite;
 use JambageCom\TtBoard\PageTitle\BoardPageTitleProvider;
+use TYPO3\CMS\Core\Service\MarkerBasedTemplateService;
+use TYPO3\CMS\Core\SingletonInterface;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 
-
+/**
+ * Function library for a forum/board in tree or list style
+ *
+ * @author Kasper Skårhøj <kasperYYYY@typo3.com>
+ * @author Franz Holzinger <franz@ttproducts.de>
+ */
 class Forum implements SingletonInterface
 {
-    public function __construct(
-        private readonly BoardPageTitleProvider $titleProvider,
-    ) {}
+    private readonly BoardPageTitleProvider $titleProvider;
+
+    public function __construct(?BoardPageTitleProvider $titleProvider = null)
+    {
+        $this->titleProvider = $titleProvider ?? GeneralUtility::makeInstance(BoardPageTitleProvider::class);
+    }
 
     /**
-    * Creates the forum display, including listing all items/a single item
-    */
+     * Creates the forum display, including listing all items/a single item
+     */
     public function render(
         Composite $composite,
-        $treeView,
-        $conf,
-        $ref,
-        $theCode,
-        $linkParams,
-        $pid
-    ) {
+        ?object $treeView,
+        array $conf,
+        string $ref,
+        string $theCode,
+        array $linkParams,
+        int|string $pid
+    ): string {
+        $content = '';
+        $request = $composite->getRequest();
+
         $local_cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
         $forum_cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
+        if ($request !== null) {
+            $local_cObj->setRequest($request);
+            $forum_cObj->setRequest($request);
+        }
+
         $controlObj = GeneralUtility::makeInstance(ControlUtility::class);
         $templateService = GeneralUtility::makeInstance(MarkerBasedTemplateService::class);
 
         $recentPosts = [];
         $pointerName = 'pointer';
-        $uid = $composite->getTtBoardUid();
+        $uid = (int)$composite->getTtBoardUid();
         $pageId = $composite->getPid();
         $prefixId = $composite->getPrefixId();
-        $searchWord = $controlObj->readGP('sword', $prefixId);
+        $searchWord = (string)$controlObj->readGP('sword', $prefixId);
         $markerObj = $composite->getMarkerObj();
         $modelObj = $composite->getModelObj();
         $alternativeLayouts = $composite->getAlternativeLayouts();
-        $prefixId = $composite->getPrefixId();
         $typolinkConf = $composite->getTypolinkConf();
-        $request = $composite->getRequest();
         $continue = true;
+
         $local_cObj->start([]);
         $forum_cObj->start([], $modelObj->getTablename());
 
-        if ($theCode == 'THREAD_TREE') {
-            if (!$uid && $ref == '') {
-                $continue = false;
-            }
+        if ($theCode === 'THREAD_TREE' && $uid === 0 && $ref === '') {
+            $continue = false;
         }
 
-        if ($conf['tree']) {
-            $lConf = $conf['thread_tree.'];
+        if (!empty($conf['tree'])) {
+            $lConf = is_array($conf['thread_tree.'] ?? null) ? $conf['thread_tree.'] : [];
         } else {
-            $lConf = $conf['list_threads.'];
+            $lConf = is_array($conf['list_threads.'] ?? null) ? $conf['list_threads.'] : [];
         }
 
-        $limit = $lConf['thread_limit'];
+        $limit = (int)($lConf['thread_limit'] ?? 50);
+        if ($limit <= 0) {
+            $limit = 50;
+        }
 
         if ($continue) {
-            // Clear
-            $browserConf = '';
+            $browserConf = [];
+            $markerArray = [];
             $subpartMarkerArray = [];
             $wrappedSubpartArray = [];
+            $begin_at = 0;
 
-            if (
-                isset($lConf['browser']) &&
-                $lConf['browser'] == 'div2007'
-            ) {
-                $templateCode =
-                    $templateService->getSubpart(
-                        $composite->getOrigTemplateCode(),
-                        '###LINK_BROWSE###'
-                    );
+            if (($lConf['browser'] ?? '') === 'div2007') {
+                $browseTemplateCode = $templateService->getSubpart(
+                    $composite->getOrigTemplateCode(),
+                    '###LINK_BROWSE###'
+                );
 
-                if ($templateCode) {
-                    $browserConf = [];
-                    if (isset($lConf['browser.'])) {
-                        $browserConf = $lConf['browser.'];
-                    }
+                if ($browseTemplateCode !== '' && is_array($lConf['browser.'] ?? null)) {
+                    $browserConf = $lConf['browser.'];
                 }
 
                 $addQueryString = [];
@@ -133,7 +130,7 @@ class Forum implements SingletonInterface
                 $more = 0;
                 $useCache = true;
 
-                if ($theCode == 'FORUM') {
+                if ($theCode === 'FORUM') {
                     $recordCount = $modelObj->getNumThreads(
                         $composite->getPidList(),
                         $ref,
@@ -144,11 +141,11 @@ class Forum implements SingletonInterface
                 if ($recordCount > $limit) {
                     $more = 1;
                 }
-                if ($searchWord != '') {
+                if ($searchWord !== '') {
                     $addQueryString['sword'] = $searchWord;
                     $useCache = false;
                 }
-                $begin_at = intval($controlObj->readGP($pointerName, $prefixId)) * $limit;
+                $begin_at = (int)$controlObj->readGP($pointerName, $prefixId) * $limit;
                 $piVars = $controlObj->readGP('', $prefixId);
                 $markerObj->getBrowserMarkers(
                     $markerArray,
@@ -160,7 +157,7 @@ class Forum implements SingletonInterface
                     $prefixId,
                     $addQueryString,
                     $recordCount,
-                    $piVars,
+                    is_array($piVars) ? $piVars : [],
                     $limit,
                     $more,
                     $pointerName,
@@ -169,79 +166,62 @@ class Forum implements SingletonInterface
                 );
             }
 
-            $subpart = '###TEMPLATE_FORUM###';
-            $templateCode =
-                $templateService->getSubpart(
-                    $composite->getOrigTemplateCode(),
-                    '###TEMPLATE_FORUM###'
-                );
+            $templateCode = $templateService->getSubpart(
+                $composite->getOrigTemplateCode(),
+                '###TEMPLATE_FORUM###'
+            );
 
-            if ($templateCode) {
-                // Getting the specific parts of the template
+            if ($templateCode !== '') {
                 $markerObj->getColumnMarkers(
                     $markerArray,
                     $composite->getLanguageObj()
                 );
 
-                $markerArray['###FORUM_TITLE###'] =
-                    $local_cObj->stdWrap(
-                        $this->titleProvider->getTitle(),
-                        $lConf['forum_title_stdWrap.'] ?? ''
-                    );
+                $markerArray['###FORUM_TITLE###'] = $local_cObj->stdWrap(
+                    (string)$this->titleProvider->getTitle(),
+                    is_array($lConf['forum_title_stdWrap.'] ?? null) ? $lConf['forum_title_stdWrap.'] : []
+                );
 
-                $templateCode =
-                    $templateService->substituteMarkerArrayCached(
-                        $templateCode,
-                        $markerArray,
-                        $subpartMarkerArray,
-                        $wrappedSubpartArray
-                    );
-                $postHeader =
-                    $markerObj->getLayouts(
-                        $templateCode,
-                        $alternativeLayouts,
-                        'POST'
-                    );
-                // Template code used if tt_board_uid matches...
-                $postHeader_active =
-                    $markerObj->getLayouts(
-                        $templateCode,
-                        1,
-                        'POST_ACTIVE'
-                    );
-                $subpartContent = '';
+                $templateCode = $templateService->substituteMarkerArrayCached(
+                    $templateCode,
+                    $markerArray,
+                    $subpartMarkerArray,
+                    $wrappedSubpartArray
+                );
 
-                if (
-                    $theCode == 'THREAD_TREE' &&
-                    $uid > 0
-                ) {
+                $postHeader = $markerObj->getLayouts(
+                    $templateCode,
+                    $alternativeLayouts,
+                    'POST'
+                );
+                $postHeader_active = $markerObj->getLayouts(
+                    $templateCode,
+                    1,
+                    'POST_ACTIVE'
+                );
+
+                                if ($theCode === 'THREAD_TREE' && $uid > 0) {
                     $parentUid = $uid;
-                    $rootParent =
-                        $modelObj->getRootParent(
-                            $uid,
-                            $ref
-                        );
+                    $rootParent = $modelObj->getRootParent($uid, $ref);
                     if (is_array($rootParent)) {
-                        $parentUid = $rootParent['uid'];
+                        $parentUid = (int)$rootParent['uid'];
                     }
 
-                    $recentPosts =
-                        $modelObj->getSingleThread(
-                            $parentUid,
-                            $ref,
-                            1
-                        );
+                    $recentPosts = $modelObj->getSingleThread(
+                        $parentUid,
+                        $ref,
+                        1
+                    );
                 } else {
-                    $recentPosts =
-                        $modelObj->getThreads(
-                            $composite->getPidList(),
-                            $ref,
-                            $conf['tree'],
-                            $lConf['thread_limit'] ?? '50',
-                            $begin_at,
-                            $controlObj->readGP('sword', $prefixId),
-                            false
-                        );
+                    $recentPosts = $modelObj->getThreads(
+                        $composite->getPidList(),
+                        $ref,
+                        !empty($conf['tree']),
+                        (string)$limit,
+                        $begin_at,
+                        (string)$controlObj->readGP('sword', $prefixId),
+                        false
+                    );
                 }
 
                 if (is_object($treeView)) {
@@ -251,126 +231,111 @@ class Forum implements SingletonInterface
                 $c_post = 0;
                 $subpartArray = [];
                 $tagArray = MarkerUtility::getTags($templateCode);
+                $postHeaderCount = is_array($postHeader) ? count($postHeader) : 0;
 
-                foreach ($recentPosts as $recentPost) {
-                    $out = $postHeader[$c_post % count($postHeader)];
+                if ($postHeaderCount > 0 && is_array($recentPosts)) {
+                    foreach ($recentPosts as $recentPost) {
+                        $out = $postHeader[$c_post % $postHeaderCount];
 
-                    if ($recentPost['uid'] == $uid && $postHeader_active[0]) {
-                        $out = $postHeader_active[0];
-                    }
-                    $c_post++;
-                    $forum_cObj->start($recentPost);
+                        if ((int)($recentPost['uid'] ?? 0) === $uid && !empty($postHeader_active[0])) {
+                            $out = $postHeader_active[0];
+                        }
+                        $c_post++;
+                        $forum_cObj->start($recentPost);
 
-                    // Clear
-                    $markerArray = [];
-                    $wrappedSubpartArray = [];
+                        $markerArray = [];
+                        $wrappedSubpartArray = [];
 
-                    // Markers
-                    $markerObj->getRowMarkerArray(
-                        $markerArray,
-                        $modelObj,
-                        $recentPost,
-                        'POST',
-                        $tagArray,
-                        $lConf
-                    );
+                        $markerObj->getRowMarkerArray(
+                            $markerArray,
+                            $modelObj,
+                            $recentPost,
+                            'POST',
+                            $tagArray,
+                            $lConf
+                        );
 
-                    // Link to the post
-                    $overrulePIvars = [
-                        'uid' => ($recentPost['uid'])
-                    ];
-
-                    $linkParams[$prefixId . '[uid]'] = $recentPost['uid'];
-                    $url =
-                        FrontendUtility::getTypoLink_URL(
+                        // Link to the post
+                        $linkParams[$prefixId . '[uid]'] = $recentPost['uid'];
+                        $url = FrontendUtility::getTypoLink_URL(
                             $local_cObj,
                             $pid,
                             $linkParams,
                             '',
                             []
                         );
-                    $wrappedSubpartArray['###LINK###'] =
-                        [
-                            '<a href="' . htmlspecialchars($url)  . '">',
-                            '</a>'
+                        $wrappedSubpartArray['###LINK###'] = [
+                            '<a href="' . htmlspecialchars($url) . '">',
+                            '</a>',
                         ];
 
-                    // Last post processing:
-                    $lastPostInfo =
-                        $modelObj->getLastPostInThread(
+                        // Last post processing
+                        $lastPostInfo = $modelObj->getLastPostInThread(
                             $recentPost['pid'],
                             $recentPost['uid'],
                             $ref
                         );
-                    if (!$lastPostInfo) {
-                        $lastPostInfo = $recentPost;
-                    }
+                        if (!$lastPostInfo) {
+                            $lastPostInfo = $recentPost;
+                        }
 
-                    $forum_cObj->start($lastPostInfo);
-                    $recentDate = $modelObj->recentDate($lastPostInfo);
-                    $markerArray['###LAST_POST_DATE###'] =
-                        $forum_cObj->stdWrap(
+                        $forum_cObj->start($lastPostInfo);
+                        $recentDate = $modelObj->recentDate($lastPostInfo);
+                        $markerArray['###LAST_POST_DATE###'] = $forum_cObj->stdWrap(
                             $recentDate,
-                            $conf['date_stdWrap.'] ?? ''
+                            is_array($conf['date_stdWrap.'] ?? null) ? $conf['date_stdWrap.'] : []
                         );
-                    $markerArray['###LAST_POST_TIME###'] =
-                        $forum_cObj->stdWrap(
+                        $markerArray['###LAST_POST_TIME###'] = $forum_cObj->stdWrap(
                             $recentDate,
-                            $conf['time_stdWrap.'] ?? ''
+                            is_array($conf['time_stdWrap.'] ?? null) ? $conf['time_stdWrap.'] : []
                         );
-                    $markerArray['###LAST_POST_AGE###'] =
-                        $forum_cObj->stdWrap(
+                        $markerArray['###LAST_POST_AGE###'] = $forum_cObj->stdWrap(
                             $recentDate,
-                            $conf['age_stdWrap.'] ?? ''
+                            is_array($conf['age_stdWrap.'] ?? null) ? $conf['age_stdWrap.'] : []
                         );
-                    $markerArray['###LAST_POST_AUTHOR###'] =
-                        $forum_cObj->stdWrap(
-                            $markerObj->formatStr($lastPostInfo['author']),
-                            $lConf['last_post_author_stdWrap.'] ?? ''
+                        $markerArray['###LAST_POST_AUTHOR###'] = $forum_cObj->stdWrap(
+                            $markerObj->formatStr((string)($lastPostInfo['author'] ?? '')),
+                            is_array($lConf['last_post_author_stdWrap.'] ?? null) ? $lConf['last_post_author_stdWrap.'] : []
                         );
-                    $markerArray['###LAST_POST_CITY###'] =
-                        $forum_cObj->stdWrap(
-                            $markerObj->formatStr($lastPostInfo['city']),
-                            $lConf['last_post_city_stdWrap.'] ?? ''
+                        $markerArray['###LAST_POST_CITY###'] = $forum_cObj->stdWrap(
+                            $markerObj->formatStr((string)($lastPostInfo['city'] ?? '')),
+                            is_array($lConf['last_post_city_stdWrap.'] ?? null) ? $lConf['last_post_city_stdWrap.'] : []
                         );
 
-                    // Link to the last post
-                    $linkParams[$prefixId . '[uid]'] = $lastPostInfo['uid'];
-                    $url =
-                        FrontendUtility::getTypoLink_URL(
+                        // Link to the last post
+                        $linkParams[$prefixId . '[uid]'] = $lastPostInfo['uid'];
+                        $url = FrontendUtility::getTypoLink_URL(
                             $local_cObj,
                             $pid,
                             $linkParams,
                             '',
                             []
                         );
-                    $wrappedSubpartArray['###LINK_LAST_POST###'] =
-                        [
-                            '<a href="' .  htmlspecialchars($url) . '">',
-                            '</a>'
+                        $wrappedSubpartArray['###LINK_LAST_POST###'] = [
+                            '<a href="' . htmlspecialchars($url) . '">',
+                            '</a>',
                         ];
 
-                    // Substitute:
-                    $subpartArray[$recentDate . sprintf('%010d', $recentPost['uid'])] =
-                        $templateService->substituteMarkerArrayCached(
-                            $out,
-                            $markerArray,
-                            [],
-                            $wrappedSubpartArray
-                        );
-                } // foreach ($recentPosts)
+                        $subpartArray[$recentDate . sprintf('%010d', (int)($recentPost['uid'] ?? 0))] =
+                            $templateService->substituteMarkerArrayCached(
+                                $out,
+                                $markerArray,
+                                [],
+                                $wrappedSubpartArray
+                            );
+                    }
+                }
 
-                if (!$conf['tree']) {
+                if (empty($conf['tree'])) {
                     krsort($subpartArray);
                 }
 
-                // Substitution:
+                // Substitution
                 $markerArray = [];
                 $subpartContentArray = [];
                 $markerArray['###SEARCH_NAME###'] = $prefixId . '[sword]';
-                // Fill in array
-                $markerArray['###SEARCH_WORD###'] =
-                    $controlObj->readGP('sword', $prefixId);	// Setting search words in field. Cache must be disabled.
+                $markerArray['###SEARCH_WORD###'] = (string)$controlObj->readGP('sword', $prefixId);
+
                 // Set FORM_URL
                 $local_cObj->setCurrentVal($pageId);
                 $temp_conf = $typolinkConf;
@@ -380,15 +345,14 @@ class Forum implements SingletonInterface
 
                 // Substitute CONTENT-subpart
                 $subpartContentArray['###CONTENT###'] = $subpartContent;
-                $newContent = $templateService->substituteMarkerArrayCached(
+                $content = $templateService->substituteMarkerArrayCached(
                     $templateCode,
                     $markerArray,
                     $subpartContentArray
                 );
-                $content = $newContent;
-            } // if ($templateCode) {
-        } // if($continue) {
+            }
+        }
 
         return $content;
-    } // render
+    }
 }

@@ -1,54 +1,52 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
 <T3DataStructure>
-	<meta>
-	    <langDisable>1</langDisable>
-	</meta>
-	  <ROOT>
-	    <type>array</type>
-	    <el>
-	      <display_mode>
-			<label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode</label>
-			<config>
-				<type>select</type>
-				<renderType>selectMultipleSideBySide</renderType>
-				<items>
-					<numindex index="1">
-						<numindex index="0">LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.1</numindex>
-						<numindex index="1">HELP</numindex>
-					</numindex>
-					<numindex index="2">
-						<numindex index="0">LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.2</numindex>
-						<numindex index="1">LIST_CATEGORIES</numindex>
-					</numindex>
-					<numindex index="3">
-						<numindex index="0">LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.3</numindex>
-						<numindex index="1">LIST_FORUMS</numindex>
-					</numindex>
-					<numindex index="4">
-						<numindex index="0">LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.4</numindex>
-						<numindex index="1">FORUM</numindex>
-					</numindex>
-					<numindex index="5">
-						<numindex index="0">LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.5</numindex>
-						<numindex index="1">POSTFORM</numindex>
-					</numindex>
-					<numindex index="6">
-						<numindex index="0">LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.6</numindex>
-						<numindex index="1">POSTFORM_REPLY</numindex>
-					</numindex>
-					<numindex index="7">
-						<numindex index="0">LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.7</numindex>
-						<numindex index="1">POSTFORM_THREAD</numindex>
-					</numindex>
-					<numindex index="8">
-						<numindex index="0">LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.8</numindex>
-						<numindex index="1">THREAD_TREE</numindex>
-					</numindex>
-				</items>
-				<size>5</size>
-				<minitems>1</minitems>
-				<maxitems>5</maxitems>
-			</config>
-	      </display_mode>
-	    </el>
-	  </ROOT>
+    <ROOT>
+        <type>array</type>
+        <el>
+            <display_mode>
+                <label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode</label>
+                <config>
+                    <type>select</type>
+                    <renderType>selectMultipleSideBySide</renderType>
+                    <items>
+                        <numIndex index="0">
+                            <label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.1</label>
+                            <value>HELP</value>
+                        </numIndex>
+                        <numIndex index="1">
+                            <label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.2</label>
+                            <value>LIST_CATEGORIES</value>
+                        </numIndex>
+                        <numIndex index="2">
+                            <label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.3</label>
+                            <value>LIST_FORUMS</value>
+                        </numIndex>
+                        <numIndex index="3">
+                            <label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.4</label>
+                            <value>FORUM</value>
+                        </numIndex>
+                        <numIndex index="4">
+                            <label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.5</label>
+                            <value>POSTFORM</value>
+                        </numIndex>
+                        <numIndex index="5">
+                            <label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.6</label>
+                            <value>POSTFORM_REPLY</value>
+                        </numIndex>
+                        <numIndex index="6">
+                            <label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.7</label>
+                            <value>POSTFORM_THREAD</value>
+                        </numIndex>
+                        <numIndex index="7">
+                            <label>LLL:EXT:tt_board/Resources/Private/Language/locallang_tca.xlf:tt_content.pi_flexform.display_mode.8</label>
+                            <value>THREAD_TREE</value>
+                        </numIndex>
+                    </items>
+                    <size>5</size>
+                    <minitems>1</minitems>
+                    <maxitems>5</maxitems>
+                </config>
+            </display_mode>
+        </el>
+    </ROOT>
 </T3DataStructure>
