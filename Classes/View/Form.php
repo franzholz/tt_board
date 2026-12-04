@@ -16,10 +16,9 @@ namespace JambageCom\TtBoard\View;
 *  (at your option) any later version.
 *
 *  The GNU General Public License can be found at
-*  http://www.gnu.org/copyleft/gpl.html.
+*  http://gnu.org.
 *  A copy is found in the textfile GPL.txt and important notices to the license
 *  from the author is found in LICENSE.txt distributed with these scripts.
-*
 *
 *  This script is distributed in the hope that it will be useful,
 *  but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -28,65 +27,67 @@ namespace JambageCom\TtBoard\View;
 *
 *  This copyright notice MUST APPEAR in all copies of the script!
 ***************************************************************/
-/**
- * Display of a post form
- *
- * @author  Kasper Skårhøj  <kasperYYYY@typo3.com>
- * @author  Franz Holzinger <franz@ttproducts.de>
- */
+
+use TYPO3\CMS\Core\Page\AssetCollector;
 use TYPO3\CMS\Core\SingletonInterface;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Core\Page\AssetCollector;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
-
 use JambageCom\Div2007\Captcha\CaptchaManager;
-use JambageCom\Div2007\Utility\HtmlUtility;
 use JambageCom\Div2007\Utility\FrontendUtility;
-
+use JambageCom\Div2007\Utility\HtmlUtility;
 use JambageCom\TtBoard\Api\Api;
 use JambageCom\TtBoard\Constants\Field;
 use JambageCom\TtBoard\Domain\Composite;
 use JambageCom\TtBoard\SessionHandler\SessionHandler;
 
+/**
+ * Display of a post form
+ *
+ * @author Kasper Skårhøj <kasperYYYY@typo3.com>
+ * @author Franz Holzinger <franz@ttproducts.de>
+ */
 class Form implements SingletonInterface
 {
-    public function getPrivacyJavaScript($checkId, $buttonId)
+    public function getPrivacyJavaScript(string $checkId, string $buttonId): string
     {
-        $result = '
+        return '
 function addListeners() {
-    if(window.addEventListener) {
-        document.getElementById("' . $checkId . '").addEventListener("click", enableSubmitButtonFunc,false);
-    } else if (window.attachEvent) { // Added For Internet Explorer versions previous to IE9
-        document.getElementById("' . $checkId . '").attachEvent("onclick", enableSubmitButtonFunc);
+    var checkElement = document.getElementById("' . $checkId . '");
+    var buttonElement = document.getElementById("' . $buttonId . '");
+    if (!checkElement || !buttonElement) {
+        return;
     }
-
     function enableSubmitButtonFunc() {
-        document.getElementById("' . $buttonId . '").disabled = !this.checked;
+        buttonElement.disabled = !this.checked;
+    }
+    if (window.addEventListener) {
+        checkElement.addEventListener("click", enableSubmitButtonFunc, false);
+    } else if (window.attachEvent) {
+        checkElement.attachEvent("onclick", enableSubmitButtonFunc);
     }
 }
-window.onload = addListeners;
+window.addEventListener("load", addListeners);
         ';
-
-        return $result;
     }
 
     /**
-    * Creates a post form for a forum
-    */
+     * Creates a post form for a forum
+     */
     public function render(
         ContentObjectRenderer $cObj,
-        $theCode,
-        $pid,
-        $ref,
+        string $theCode,
+        int|string $pid,
+        string $ref,
         array $linkParams,
         Composite $composite
-    ) {
+    ): string {
         $content = '';
         $session = GeneralUtility::makeInstance(SessionHandler::class);
         $currentSessionData = $session->getSessionData();
-        $request = $composite->getRequest();
-        $boardData = $request->getAttribute('boardData');
+        $request = $composite->getRequest() ?? $cObj->getRequest();
+        $boardData = is_array($request->getAttribute('boardData')) ? $request->getAttribute('boardData') : [];
         $errorOut = '';
+
         if (
             !empty($currentSessionData['error-title']) &&
             !empty($currentSessionData['error-message'])
@@ -97,12 +98,12 @@ window.onload = addListeners;
     <p class="typo3-error-page-message">' . $currentSessionData['error-message'] . '</p>
 </div>';
         }
+
         $sessionData = [];
         $conf = $composite->getConf();
         $modelObj = $composite->getModelObj();
         $languageObj = $composite->getLanguageObj();
         $langKey = $languageObj->getLocalLangKey();
-        $request = $cObj->getRequest();
         $uid = $composite->getTtBoardUid();
         $pageId = $composite->getPid();
         $xhtmlFix = HtmlUtility::determineXhtmlFix();
@@ -114,210 +115,157 @@ window.onload = addListeners;
         $cssPrefix = 'tx-ttboard-';
         $notify = [];
         $wordCaptcha = '';
+        $row = null;
         $content .= $errorOut;
+
         $api = GeneralUtility::makeInstance(Api::class);
         $context = $composite->getContext();
-        $feUserRecord = $request->getAttribute('frontend.user')->user ?? null;
+        $feUser = $request->getAttribute('frontend.user');
+        $feUserRecord = is_array($feUser?->user ?? null) ? $feUser->user : null;
 
         if (
-            empty($errorOut) &&
+            $errorOut === '' &&
             !isset($boardData['error']) &&
             isset($boardData['row']) &&
             is_array($boardData['row'])
         ) {
-            $content .= $languageObj->getLabel(
-                'post.thanks'
-            );
+            $content .= $languageObj->getLabel('post.thanks');
         }
 
-        if (
-            $modelObj->isAllowed($conf['memberOfGroups'], $feUserRecord)
-        ) {
-            $parent = 0;        // This is the parent item for the form. If this is set, then the form is a reply and not a new post.
-            $nofity = [];
-            $feuserLoggedIn = false;
-
-            if (
-                $api->isSystemLoginUser($context)
-            ) {
-                $feuserLoggedIn = true;
-            }
+        if ($modelObj->isAllowed($conf['memberOfGroups'] ?? '', $feUserRecord)) {
+            $parent = 0; // This is the parent item for the form. If this is set, then the form is a reply and not a new post.
+            $feuserLoggedIn = $api->isSystemLoginUser($context);
 
             // Find parent, if any
-            if (
-                $uid ||
-                $ref != ''
-            ) {
-                if ($conf['tree']) {
+            if ($uid || $ref !== '') {
+                if (!empty($conf['tree'])) {
                     $parent = $uid;
                 }
-                $row =
-                    $modelObj->getRootParent(
-                        $uid,
-                        $ref
-                    );
+                $row = $modelObj->getRootParent($uid, $ref);
 
                 if (!$row) {
-                    $row =
-                        $modelObj->getCurrentPost(
-                            $uid,
-                            $ref
-                        );
+                    $row = $modelObj->getCurrentPost($uid, $ref);
                 }
 
                 if (is_array($row)) {
-                    if (
-                        !$conf['tree']
-                    ) {
+                    if (empty($conf['tree'])) {
                         $parent = $row['uid'];
                     }
 
-                    $wholeThread =
-                        $modelObj->getSingleThread(
-                            $row['uid'],
-                            $ref,
-                            1,
-                            false
-                        );
+                    $wholeThread = $modelObj->getSingleThread(
+                        $row['uid'],
+                        $ref,
+                        1,
+                        false
+                    );
 
-                    foreach($wholeThread as $recordP) { // the last notification checkbox will be superceded by the previous settings
-                        if ($recordP['email']) {
-
-                            $index = md5(trim(strtolower($recordP['email'])));
-
-                            if ($recordP['notify_me']) {
-                                $notify[$index] = trim($recordP['email']);
-                            } elseif (!$recordP['notify_me']) {
-                                if (isset($notify[$index])) {
-                                    unset($notify[$index]);
-                                }
+                    foreach ($wholeThread as $recordP) {
+                        if (!empty($recordP['email'])) {
+                            $index = md5(trim(strtolower((string)$recordP['email'])));
+                            if (!empty($recordP['notify_me'])) {
+                                $notify[$index] = trim((string)$recordP['email']);
+                            } elseif (isset($notify[$index])) {
+                                unset($notify[$index]);
                             }
                         }
                     }
                 }
             }
 
-            // Get the render-code
-            $lConf = $conf['postform.'];
+                        // Get the render-code
+            $lConf = is_array($conf['postform.'] ?? null) ? $conf['postform.'] : [];
 
-            //   postform.dataArray {
-            //     10.label = Subject:
-            //     10.type = *data[tt_board][NEW][subject]=input,60
-            //     20.label = Message:
-            //     20.type =  *data[tt_board][NEW][message]=textarea,60
-            //     30.label = Name:
-            //     30.type = *data[tt_board][NEW][author]=input,40
-            //     40.label = Email:
-            //     40.type = *data[tt_board][NEW][email]=input,40
-            //     50.label = Notify me<br>by reply:
-            //     50.type = data[tt_board][NEW][notify_me]=check
-            //     Captcha:
-            //     55.label =
-            //     Privacy Policy:
-            //     60.label =
-            //     Privacy checkbox
-            //     61.label =
-            //    300.type = formtype_db=submit
-            //    300.value = Post Reply
-            //   }
+            $setupArray = [
+                '10' => 'subject',
+                '20' => 'message',
+                '30' => 'author',
+                '40' => 'email',
+                '50' => 'notify_me',
+                '300' => 'post_reply',
+            ];
 
-            $setupArray =
-                [
-                    '10' => 'subject',
-                    '20' => 'message',
-                    '30' => 'author',
-                    '40' => 'email',
-                    '50' => 'notify_me',
-                    '300' => 'post_reply'
-                ];
+            $modEmail = (string)($conf['moderatorEmail'] ?? '');
 
-            $modEmail = $conf['moderatorEmail'];
-
-            if (
-                !$parent &&
-                isset($conf['postform_newThread.'])
-            ) {
-                $lConf = $conf['postform_newThread.'] ?: $lConf;  // Special form for newThread posts...
-
-                $modEmail = $conf['moderatorEmail_newThread'] ?: $modEmail;
+            if (!$parent && isset($conf['postform_newThread.'])) {
+                $lConf = is_array($conf['postform_newThread.']) && $conf['postform_newThread.'] !== []
+                    ? $conf['postform_newThread.']
+                    : $lConf;
+                $modEmail = !empty($conf['moderatorEmail_newThread'])
+                    ? (string)$conf['moderatorEmail_newThread']
+                    : $modEmail;
                 $setupArray['300'] = 'post_new';
             }
-            if (!isset($lConf['params.'])) {
+
+            if (!isset($lConf['params.']) || !is_array($lConf['params.'])) {
                 $lConf['params.'] = [];
             }
 
-            if ($modEmail) {
-                $modEmail = explode(',', $modEmail);
-                foreach($modEmail as $modEmail_s) {
-                    $notify[md5(trim(strtolower($modEmail_s)))] = trim($modEmail_s);
+            if ($modEmail !== '') {
+                $modEmailList = GeneralUtility::trimExplode(',', $modEmail, true);
+                foreach ($modEmailList as $modEmail_s) {
+                    $notify[md5(strtolower($modEmail_s))] = $modEmail_s;
                 }
             }
 
             if (
-                $theCode == 'POSTFORM' ||
-                ($theCode == 'POSTFORM_REPLY' && $parent) ||
-                ($theCode == 'POSTFORM_THREAD' && !$parent)
+                $theCode === 'POSTFORM' ||
+                ($theCode === 'POSTFORM_REPLY' && $parent) ||
+                ($theCode === 'POSTFORM_THREAD' && !$parent)
             ) {
                 $origRow = [];
                 $wrongCaptcha = false;
+
                 if (
-                    isset($boardData) &&
-                    is_array($boardData) &&
                     isset($boardData['error']) &&
                     is_array($boardData['error']) &&
                     isset($boardData['word'])
                 ) {
                     if (!empty($boardData['error']['captcha'])) {
-                        $origRow = $boardData['row'];
+                        $origRow = is_array($boardData['row'] ?? null) ? $boardData['row'] : [];
                         unset($origRow['doublePostCheck']);
                         $wrongCaptcha = true;
-                        $wordCaptcha = $boardData['word'];
+                        $wordCaptcha = (string)$boardData['word'];
                     }
 
                     if (!empty($boardData['error']['spam'])) {
-                        $spamWord = $boardData['word'];
-                        $origRow = $boardData['row'];
+                        $spamWord = (string)$boardData['word'];
+                        $origRow = is_array($boardData['row'] ?? null) ? $boardData['row'] : [];
                     }
                 }
 
-                if ($spamWord != '') {
-                    $out =
-                        sprintf(
-                            $languageObj->getLabel(
-                                'spam_detected'
-                            ),
-                            $spamWord
-                        );
+                if ($spamWord !== '') {
+                    $out = sprintf(
+                        $languageObj->getLabel('spam_detected'),
+                        $spamWord
+                    );
                     $lConf['dataArray.']['1.'] = [
                         'label' => 'ERROR !',
                         'type' => 'label',
                         'value' => $out,
                     ];
                 }
+
                 $lConf['dataArray.']['9995.'] = [
                     'type' => '*data[' . $table . '][NEW][prefixid]=hidden',
-                    'value' => $composite->getPrefixId()
+                    'value' => $composite->getPrefixId(),
                 ];
                 $lConf['dataArray.']['9996.'] = [
                     'type' => '*data[' . $table . '][NEW][reference]=hidden',
-                    'value' => $ref
+                    'value' => $ref,
                 ];
                 $lConf['dataArray.']['9998.'] = [
                     'type' => '*data[' . $table . '][NEW][pid]=hidden',
-                    'value' => $pid
+                    'value' => $pid,
                 ];
                 $lConf['dataArray.']['9999.'] = [
                     'type' => '*data[' . $table . '][NEW][parent]=hidden',
-                    'value' => $parent
+                    'value' => $parent,
                 ];
 
+                $captchaType = (string)($conf['captcha'] ?? '');
                 if (
-                    is_object(
-                        $captcha = CaptchaManager::getCaptcha(
-                            $extensionKey,
-                            $conf['captcha']
-                        )
-                    )
+                    $captchaType !== '' &&
+                    is_object($captcha = CaptchaManager::getCaptcha($extensionKey, $captchaType))
                 ) {
                     $captchaMarker = [];
                     $textLabelWrap = '';
@@ -326,58 +274,48 @@ window.onload = addListeners;
                         $request,
                         true
                     );
-                    $textLabel =
-                        $languageObj->getLabel(
-                            'captcha'
-                        );
+                    $textLabel = $languageObj->getLabel('captcha');
 
                     if ($wrongCaptcha) {
                         $textLabelWrap = '<strong>' .
                             sprintf(
-                                $languageObj->getLabel(
-                                    'wrong_captcha'
-                                ),
+                                $languageObj->getLabel('wrong_captcha'),
                                 $wordCaptcha
                             ) .
-                            '</strong><br'. $xhtmlFix . '>';
+                            '</strong><br' . $xhtmlFix . '>';
                     }
 
-                    if (
-                        $markerFilled
-                    ) {
+                    if ($markerFilled) {
                         $additionalText = '';
-                        if ($conf['captcha'] == 'freecap') {
+                        if ($captchaType === 'freecap') {
                             $additionalText .=
-                                $captchaMarker['###CAPTCHA_CANT_READ###'] . '<br' . $xhtmlFix . '>' .
-                                $captchaMarker['###CAPTCHA_ACCESSIBLE###'];
+                                ($captchaMarker['###CAPTCHA_CANT_READ###'] ?? '') . '<br' . $xhtmlFix . '>' .
+                                ($captchaMarker['###CAPTCHA_ACCESSIBLE###'] ?? '');
                         }
                         $lConf['dataArray.']['55.'] = [
                             'label' => $textLabel,
-                            'label.' =>
-                                [
-                                    'wrap' =>
+                            'label.' => [
+                                'wrap' =>
                                     '<span class="' . $cssPrefix . 'captcha">|' .
                                     $textLabelWrap .
-                                    $captchaMarker['###CAPTCHA_IMAGE###']  . '<br' . $xhtmlFix . '>' .
-                                    $captchaMarker['###CAPTCHA_NOTICE###'] . '<br' . $xhtmlFix . '>' .
-                                    $additionalText . '</span>'
-                                ],
-                            'type' => '*data[' . $table . '][NEW][' . Field::CAPTCHA . ']=input,20'
+                                    ($captchaMarker['###CAPTCHA_IMAGE###'] ?? '') . '<br' . $xhtmlFix . '>' .
+                                    ($captchaMarker['###CAPTCHA_NOTICE###'] ?? '') . '<br' . $xhtmlFix . '>' .
+                                    $additionalText . '</span>',
+                            ],
+                            'type' => '*data[' . $table . '][NEW][' . Field::CAPTCHA . ']=input,20',
                         ];
-                    } else if (!empty($wordCaptcha)) {
-                        $content .=  '<br' . $xhtmlFix . '>' . $textLabelWrap;
+                    } elseif ($wordCaptcha !== '') {
+                        $content .= '<br' . $xhtmlFix . '>' . $textLabelWrap;
                     }
                 } elseif (
                     isset($lConf['dataArray.']['55.']) &&
-                    $lConf['dataArray.']['55.']['label'] == ''
+                    ($lConf['dataArray.']['55.']['label'] ?? '') === ''
                 ) {
                     unset($lConf['dataArray.']['55.']);
                 }
 
-                if (
-                    !$feuserLoggedIn &&
-                    intval($conf['PIDprivacyPolicy'])
-                ) {
+                                $pagePrivacy = (int)($conf['PIDprivacyPolicy'] ?? 0);
+                if (!$feuserLoggedIn && $pagePrivacy > 0) {
                     $labelMap = [
                         'title' => 'privacy_policy.title',
                         'acknowledgement' => 'privacy_policy.acknowledgement',
@@ -385,64 +323,60 @@ window.onload = addListeners;
                         'acknowledged' => 'privacy_policy.acknowledged',
                         'acknowledged_2' => 'privacy_policy.acknowledged_2',
                         'hint' => 'privacy_policy.hint',
-                        'hint_1' => 'privacy_policy.hint_1'
+                        'hint_1' => 'privacy_policy.hint_1',
                     ];
-
+                    $labels = [];
                     foreach ($labelMap as $key => $languageKey) {
                         $labels[$key] = $languageObj->getLabel($languageKey);
                     }
                     $piVars = [];
 
-                    $pagePrivacy = intval($conf['PIDprivacyPolicy']);
-                    $privacyUrl =
-                        FrontendUtility::getTypoLink_URL(
-                            $cObj,
-                            $pagePrivacy,
-                            $piVars,
-                            '',
-                            []
-                        );
+                    $privacyUrl = FrontendUtility::getTypoLink_URL(
+                        $cObj,
+                        $pagePrivacy,
+                        $piVars,
+                        '',
+                        []
+                    );
                     $privacyUrl = str_replace(['[', ']'], ['%5B', '%5D'], $privacyUrl);
 
                     $textLabelWrap =
                         '<a href="' . htmlspecialchars($privacyUrl) . '">' .
-                            $labels['title'] . '</a><br' . $xhtmlFix . '>' . chr(13);
+                        $labels['title'] . '</a><br' . $xhtmlFix . '>' . "\r";
+
                     $lConf['dataArray.']['60.'] = [
                         'label' => $labels['title'] . ':',
-                        'label.' =>
-                            [
-                                'wrap' =>
-                                '<div class="'. $cssPrefix . 'privacy_policy"><strong>|</strong><br' . $xhtmlFix .'>' .
+                        'label.' => [
+                            'wrap' =>
+                                '<div class="' . $cssPrefix . 'privacy_policy"><strong>|</strong><br' . $xhtmlFix . '>' .
                                 $textLabelWrap .
                                 $labels['acknowledged_2'] . '<br' . $xhtmlFix . '>' .
                                 '<strong>' . $labels['hint'] . '</strong><br' . $xhtmlFix . '>' .
-                                $labels['hint_1'] . '</div>'
-                            ],
+                                $labels['hint_1'] . '</div>',
+                        ],
                         'type' => 'label',
-                        'value' =>  $labels['approval_required'],
+                        'value' => $labels['approval_required'],
                     ];
 
                     if (empty($request->getAttribute('privacy_policy'))) {
                         if (!isset($lConf['params.']['submit'])) {
                             $lConf['params.']['submit'] = '';
                         }
-                        $lConf['params.']['submit'] .=
-                            ($useXhtml ? ' disabled="disabled" ' : ' disabled ');
+                        $lConf['params.']['submit'] .= ($useXhtml ? ' disabled="disabled" ' : ' disabled ');
                     }
 
                     $lConf['dataArray.']['61.']['label'] = $labels['acknowledgement'];
-                    $lConf['dataArray.']['61.']['label.'] =
-                        [
-                            'wrap' =>
-                                '<span class="'. $cssPrefix . 'privacy_policy_checkbox">' .
-                                $labels['acknowledged'] .
-                                '</span>'
-                        ];
-                    $privacyJavaScript =
-                        $this->getPrivacyJavaScript(
-                            $idPrefix . 'privacypolicy',
-                            $idPrefix . 'formtypedb'
-                        );
+                    $lConf['dataArray.']['61.']['label.'] = [
+                        'wrap' =>
+                            '<span class="' . $cssPrefix . 'privacy_policy_checkbox">' .
+                            $labels['acknowledged'] .
+                            '</span>',
+                    ];
+
+                    $privacyJavaScript = $this->getPrivacyJavaScript(
+                        $idPrefix . 'privacypolicy',
+                        $idPrefix . 'formtypedb'
+                    );
 
                     GeneralUtility::makeInstance(AssetCollector::class)
                         ->addInlineJavaScript(
@@ -452,36 +386,31 @@ window.onload = addListeners;
                 } else {
                     if (
                         isset($lConf['dataArray.']['60.']) &&
-                        $lConf['dataArray.']['60.']['label'] == ''
+                        ($lConf['dataArray.']['60.']['label'] ?? '') === ''
                     ) {
                         unset($lConf['dataArray.']['60.']);
                     }
                     if (
                         isset($lConf['dataArray.']['61.']) &&
-                        $lConf['dataArray.']['61.']['label'] == ''
+                        ($lConf['dataArray.']['61.']['label'] ?? '') === ''
                     ) {
                         unset($lConf['dataArray.']['61.']);
                     }
                 }
 
-                if (
-                    $feuserLoggedIn
-                ) {
+                if ($feuserLoggedIn && is_array($lConf['dataArray.'] ?? null)) {
                     foreach ($lConf['dataArray.'] as $k => $dataRow) {
-                        if (strpos($dataRow['type'], '[author]') !== false) {
+                        $fieldType = (string)($dataRow['type'] ?? '');
+                        if (str_contains($fieldType, '[author]')) {
                             $lConf['dataArray.'][$k]['value'] = $feUserRecord['name'] ?? '';
-                        } elseif (strpos($dataRow['type'], '[email]') !== false) {
+                        } elseif (str_contains($fieldType, '[email]')) {
                             $lConf['dataArray.'][$k]['value'] = $feUserRecord['email'] ?? '';
                         }
                     }
                 }
 
                 foreach ($setupArray as $k => $theField) {
-                    if ($k == '300') {
-                        $type = 'value';
-                    } else {
-                        $type = 'label';
-                    }
+                    $type = ($k === '300') ? 'value' : 'label';
 
                     if (
                         isset($lConf['dataArray.'][$k . '.']) &&
@@ -490,35 +419,25 @@ window.onload = addListeners;
                         if (
                             empty($lConf['dataArray.'][$k . '.'][$type]) ||
                             (
-                                (
-                                    isset($lConf['dataArray.'][$k . '.'][$type . '.']) &&
-                                    !is_array($lConf['dataArray.'][$k . '.'][$type . '.']) ||
-                                    isset($lConf['dataArray.'][$k . '.'][$type . '.']['lang.']) &&
-                                    !is_array($lConf['dataArray.'][$k . '.'][$type . '.']['lang.']) ||
-                                    isset($lConf['dataArray.'][$k . '.'][$type . '.']['lang.'][$langKey . '.']) &&
-                                    !is_array($lConf['dataArray.'][$k . '.'][$type . '.']['lang.'][$langKey . '.'])
-                                )
+                                isset($lConf['dataArray.'][$k . '.'][$type . '.']) &&
+                                !is_array($lConf['dataArray.'][$k . '.'][$type . '.']) ||
+                                isset($lConf['dataArray.'][$k . '.'][$type . '.']['lang.']) &&
+                                !is_array($lConf['dataArray.'][$k . '.'][$type . '.']['lang.']) ||
+                                isset($lConf['dataArray.'][$k . '.'][$type . '.']['lang.'][$langKey . '.']) &&
+                                !is_array($lConf['dataArray.'][$k . '.'][$type . '.']['lang.'][$langKey . '.'])
                             )
                         ) {
-                            $lConf['dataArray.'][$k . '.'][$type] =
-                                $languageObj->getLabel(
-                                    $theField
-                                );
+                            $lConf['dataArray.'][$k . '.'][$type] = $languageObj->getLabel($theField);
 
-                            if (
-                                ($type == 'label')
-                            ) {
+                            if ($type === 'label') {
                                 if (isset($origRow[$theField])) {
                                     $lConf['dataArray.'][$k . '.']['value'] = $origRow[$theField];
                                 } elseif (
-                                    $theField == 'subject' &&
+                                    $theField === 'subject' &&
                                     !empty($conf['fillSubject']) &&
                                     !empty($row[$theField])
                                 ) {
-                                    $fillSubjectPrefix =
-                                        $languageObj->getLabel(
-                                            'post.fillSubjectPrefix'
-                                        );
+                                    $fillSubjectPrefix = $languageObj->getLabel('post.fillSubjectPrefix');
                                     $lConf['dataArray.'][$k . '.']['value'] = $fillSubjectPrefix . $row[$theField];
                                 }
                             }
@@ -530,30 +449,35 @@ window.onload = addListeners;
                     $linkParams[$composite->getPrefixId() . '[uid]'] = $composite->getTtBoardUid();
                 }
 
-                if (isset($linkParams) && is_array($linkParams)) {
-                    $url =
-                        FrontendUtility::getTypoLink_URL(
-                            $cObj,
-                            $pageId,
-                            $linkParams,
-                            '',
-                            []
-                        );
+                if (is_array($linkParams)) {
+                    $url = FrontendUtility::getTypoLink_URL(
+                        $cObj,
+                        $pageId,
+                        $linkParams,
+                        '',
+                        []
+                    );
                     $lConf['type'] = $url;
                 }
-                ksort($lConf['dataArray.']);
+
+                if (is_array($lConf['dataArray.'] ?? null)) {
+                    ksort($lConf['dataArray.']);
+                }
+
                 $out = $cObj->cObjGetSingle('FORM', $lConf);
                 $content .= $out;
             }
         }
 
         // delete any formerly stored values
-        $request->withAttribute('boardData', []);
+        $request = $request->withAttribute('boardData', []);
+        $composite->setRequest($request);
 
-        if (!empty($notify)) {
+        if ($notify !== []) {
             $sessionData['notify_me'] = $notify;
         }
         $session->setSessionData($sessionData);
+
         return $content;
     }
 }

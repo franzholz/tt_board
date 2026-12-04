@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JambageCom\TtBoard\EventListener;
 
 use JambageCom\Div2007\Base\PageContentPreviewRenderingListenerBase;

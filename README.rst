@@ -1,3 +1,4 @@
+
 |TYPO3| |Monthly Downloads| |Latest Stable Version|
 
 =========================
@@ -9,9 +10,22 @@ TYPO3 extension tt_board
 :TER:         https://extensions.typo3.org/extension/tt_board/
 
 
-The extension tt_board brings a forum in list or tree view to TYPO3.
+The extension tt_board brings a forum in list or tree view to TYPO3 13.4 LTS and TYPO3 14.3 LTS.
 
-You must have set this in the constants
+Requirements
+------------
+
+* TYPO3 13.4.15 - 14.3.99 (PHP 8.2 - 8.5)
+* `jambagecom/div2007 <https://typo3.org>`__ (>= 2.4.10)
+* `jambagecom/tslib-fetce <https://typo3.org>`__ (>= 0.12.0, provides the legacy ``FORM`` content object and ``FEData`` submit processing required in TYPO3 v14)
+
+
+Configuration
+-------------
+
+Include the static TypoScript definitions via the Site Configuration (**Sites -> Setup -> Sets**) or your TypoScript template.
+
+You must have set this in the constants:
 
 ::
 
@@ -28,18 +42,15 @@ You can activate this in the constants for all users and even those without a lo
    }
 
 
-
 Upgrade Requirement
 -------------------
 
-Since version 1.18.0 you must execute the Upgrade Wizard to convert the tt_board plugin content elements identified by the CType ttboard_tree and ttboard_list.
+Since version 1.18.0 you must execute the Upgrade Wizard in the TYPO3 Install Tool / Maintenance module to convert legacy ``tt_board`` plugin content elements to the dedicated ``CType`` values ``ttboard_tree`` and ``ttboard_list``.
 
 
 .. |TYPO3| image:: https://img.shields.io/badge/TYPO3-Extension-orange?logo=TYPO3
    :target: https://extensions.typo3.org/extension/tt_board
 .. |Monthly Downloads| image:: https://poser.pugx.org/jambagecom/tt-board/d/monthly
    :target: https://packagist.org/packages/jambagecom/tt-board
-.. |Latest Stable Version| image:: http://poser.pugx.org/jambagecom/tt-board/v
+.. |Latest Stable Version| image:: https://pugx.org
    :target: https://packagist.org/packages/jambagecom/tt-board
-
-

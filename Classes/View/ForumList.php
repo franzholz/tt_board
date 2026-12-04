@@ -16,10 +16,9 @@ namespace JambageCom\TtBoard\View;
 *  (at your option) any later version.
 *
 *  The GNU General Public License can be found at
-*  http://www.gnu.org/copyleft/gpl.html.
+*  http://gnu.org.
 *  A copy is found in the textfile GPL.txt and important notices to the license
 *  from the author is found in LICENSE.txt distributed with these scripts.
-*
 *
 *  This script is distributed in the hope that it will be useful,
 *  but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -32,8 +31,8 @@ namespace JambageCom\TtBoard\View;
  *
  * forum list view
  *
- * @author	Kasper Skårhøj  <kasperYYYY@typo3.com>
- * @author	Franz Holzinger <franz@ttproducts.de>
+ * @author Kasper Skårhøj <kasperYYYY@typo3.com>
+ * @author Franz Holzinger <franz@ttproducts.de>
  */
 use TYPO3\CMS\Core\Service\MarkerBasedTemplateService;
 use TYPO3\CMS\Core\SingletonInterface;
@@ -49,13 +48,13 @@ use JambageCom\TtBoard\Domain\Content;
 class ForumList implements SingletonInterface
 {
     /**
-    * Creates a list of forums or categories depending on theCode
-    */
+     * Creates a list of forums or categories depending on theCode
+     */
     public function render(
-        $theCode,
+        string $theCode,
         Composite $composite,
         array $linkParams
-    ) {
+    ): string|bool {
         $content = '';
         $conf = $composite->getConf();
         $modelObj = $composite->getModelObj();
@@ -63,36 +62,39 @@ class ForumList implements SingletonInterface
         $languageObj = $composite->getLanguageObj();
         $pageId = $composite->getPid();
         $alternativeLayouts = $composite->getAlternativeLayouts();
-        $allowCaching = $composite->getAllowCaching();
+        $request = $composite->getRequest();
         $templateService = GeneralUtility::makeInstance(MarkerBasedTemplateService::class);
 
         $local_cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
-        $local_cObj->setCurrentVal($pageId);
         $forum_cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
+        if ($request !== null) {
+            $local_cObj->setRequest($request);
+            $forum_cObj->setRequest($request);
+        }
+        $local_cObj->setCurrentVal($pageId);
         $forum_cObj->start([], $modelObj->getTablename());
 
         if (!$composite->getTtBoardUid()) {
-            $forumlist = 0;     // set to true if this is a list of forums and not categories + forums
+            $forumlist = 0; // set to true if this is a list of forums and not categories + forums
             $lConf = [];
 
-            if ($theCode == 'LIST_CATEGORIES') {
+            if ($theCode === 'LIST_CATEGORIES') {
                 // Config if categories are listed.
-                $lConf = $conf['list_categories.'] ?? [];
+                $lConf = is_array($conf['list_categories.'] ?? null) ? $conf['list_categories.'] : [];
             } else {
                 $forumlist = 1;
                 // Config if forums are listed.
-                $lConf = $conf['list_forums.'] ?? [];
+                $lConf = is_array($conf['list_forums.'] ?? null) ? $conf['list_forums.'] : [];
                 $lConf['noForums'] = 0;
             }
 
-            $templateCode =
-                $templateService->getSubpart(
-                    $composite->getOrigTemplateCode(),
-                    '###TEMPLATE_OVERVIEW###'
-                );
+            $templateCode = $templateService->getSubpart(
+                $composite->getOrigTemplateCode(),
+                '###TEMPLATE_OVERVIEW###'
+            );
 
-            if ($templateCode) {
-                // Clear
+            if ($templateCode !== '') {
+                $markerArray = [];
                 $subpartMarkerArray = [];
                 $wrappedSubpartContentArray = [];
 
@@ -105,401 +107,304 @@ class ForumList implements SingletonInterface
                 // Getting the icon markers
                 $markerObj->getIconMarkers(
                     $markerArray,
-                    $conf['icon.']
+                    is_array($conf['icon.'] ?? null) ? $conf['icon.'] : []
                 );
-                $templateCode =
-                    $templateService->substituteMarkerArrayCached(
-                        $templateCode,
-                        $markerArray,
-                        $subpartMarkerArray,
-                        $wrappedSubpartContentArray
-                    );
+                $templateCode = $templateService->substituteMarkerArrayCached(
+                    $templateCode,
+                    $markerArray,
+                    $subpartMarkerArray,
+                    $wrappedSubpartContentArray
+                );
 
                 // Getting the specific parts of the template
-                $categoryHeader =
-                    $markerObj->getLayouts(
-                        $templateCode,
-                        $alternativeLayouts,
-                        'CATEGORY'
-                    );
+                $categoryHeader = $markerObj->getLayouts(
+                    $templateCode,
+                    $alternativeLayouts,
+                    'CATEGORY'
+                );
 
-                $forumHeader =
-                    $markerObj->getLayouts(
-                        $templateCode,
-                        $alternativeLayouts,
-                        'FORUM'
-                    );
-                $postHeader =
-                    $markerObj->getLayouts(
-                        $templateCode,
-                        $alternativeLayouts,
-                        'POST'
-                    );
+                $forumHeader = $markerObj->getLayouts(
+                    $templateCode,
+                    $alternativeLayouts,
+                    'FORUM'
+                );
+                $postHeader = $markerObj->getLayouts(
+                    $templateCode,
+                    $alternativeLayouts,
+                    'POST'
+                );
                 $subpartContent = '';
 
                 // Getting categories
-                $categories =
-                    $modelObj->getPagesInPage(
-                        $composite->getPidList(),
-                        $composite->getContext()
-                    );
+                $categories = $modelObj->getPagesInPage(
+                    $composite->getPidList(),
+                    $composite->getContext()
+                );
                 $c_cat = 0;
                 $forums = null;
 
-                foreach ($categories as $k => $catData) {
+                foreach ($categories as $catData) {
                     // Getting forums in category
                     if ($forumlist) {
                         $forums = $categories;
                     } else {
-                        $forums =
-                            $modelObj->getPagesInPage(
-                                $catData['uid'],
-                                $composite->getContext()
-                            );
+                        $forums = $modelObj->getPagesInPage(
+                            $catData['uid'],
+                            $composite->getContext()
+                        );
                     }
 
-                    if (!$forumlist && count($categoryHeader)) {
+                    if (!$forumlist && count($categoryHeader) > 0) {
                         // Rendering category
                         $out = $categoryHeader[$c_cat % count($categoryHeader)];
                         $c_cat++;
                         $local_cObj->start($catData);
 
-                        // Clear
                         $markerArray = [];
                         $wrappedSubpartContentArray = [];
 
-                        // Markers
-                        $markerArray['###CATEGORY_TITLE###'] =
-                            $local_cObj->stdWrap(
-                                $markerObj->formatStr(
-                                    $catData['title']
-                                ),
-                                $lConf['title_stdWrap.'] ?? ''
-                            );
+                        $markerArray['###CATEGORY_TITLE###'] = $local_cObj->stdWrap(
+                            $markerObj->formatStr((string)($catData['title'] ?? '')),
+                            is_array($lConf['title_stdWrap.'] ?? null) ? $lConf['title_stdWrap.'] : []
+                        );
 
-                        $markerArray['###CATEGORY_DESCRIPTION###'] =
-                            $local_cObj->stdWrap(
-                                $markerObj->formatStr(
-                                    $catData['subtitle']
-                                ),
-                                $lConf['subtitle_stdWrap.'] ?? ''
-                            );
+                        $markerArray['###CATEGORY_DESCRIPTION###'] = $local_cObj->stdWrap(
+                            $markerObj->formatStr((string)($catData['subtitle'] ?? '')),
+                            is_array($lConf['subtitle_stdWrap.'] ?? null) ? $lConf['subtitle_stdWrap.'] : []
+                        );
 
-                        $markerArray['###CATEGORY_FORUMNUMBER###'] =
-                            $local_cObj->stdWrap(
-                                count($forums),
-                                $lConf['count_stdWrap.'] ?? ''
-                            );
+                        $markerArray['###CATEGORY_FORUMNUMBER###'] = $local_cObj->stdWrap(
+                            count($forums),
+                            is_array($lConf['count_stdWrap.'] ?? null) ? $lConf['count_stdWrap.'] : []
+                        );
 
-                        $pageLink =
-                            FrontendUtility::getTypoLink_URL(
-                                $composite->getCObj(),
-                                $catData['uid'],
-                                $linkParams,
-                                '',
-                                []
-                            );
-                        $wrappedSubpartContentArray['###LINK###'] =
-                            [
-                                '<a href="' . htmlspecialchars($pageLink) . '">',
-                                '</a>'
-                            ];
+                        $pageLink = FrontendUtility::getTypoLink_URL(
+                            $composite->getCObj(),
+                            $catData['uid'],
+                            $linkParams,
+                            '',
+                            []
+                        );
+                        $wrappedSubpartContentArray['###LINK###'] = [
+                            '<a href="' . htmlspecialchars($pageLink) . '">',
+                            '</a>',
+                        ];
 
                         // Substitute
-                        $subpartContent .=
-                            $templateService->substituteMarkerArrayCached(
-                                $out,
-                                $markerArray,
-                                [],
-                                $wrappedSubpartContentArray
-                            );
+                        $subpartContent .= $templateService->substituteMarkerArrayCached(
+                            $out,
+                            $markerArray,
+                            [],
+                            $wrappedSubpartContentArray
+                        );
                     }
 
-                    if (count($forumHeader) && empty($lConf['noForums'])) {
+                                        if (count($forumHeader) > 0 && empty($lConf['noForums'])) {
                         // Rendering forums
                         $c_forum = 0;
-                        $contentModel =
-                            GeneralUtility::makeInstance(
-                                Content::class
-                            );
-                        foreach($forums as $forumData) {
+                        $contentModel = GeneralUtility::makeInstance(Content::class);
+
+                        foreach ($forums as $forumData) {
                             $contentRow = $contentModel->getRecord($forumData['uid']);
                             $out = $forumHeader[$c_forum % count($forumHeader)];
                             $c_forum++;
                             $forum_cObj->start($forumData, $modelObj->getTablename());
 
-                            // Clear
                             $markerArray = [];
                             $wrappedSubpartContentArray = [];
 
-                            // Markers
-                            $markerArray['###FORUM_TITLE###'] =
-                                $forum_cObj->stdWrap(
-                                    $markerObj->formatStr(
-                                        $forumData['title']
-                                    ),
-                                    $lConf['forum_title_stdWrap.'] ?? ''
-                                );
-
-                            $markerArray['###FORUM_DESCRIPTION###'] =
-                                $forum_cObj->stdWrap(
-                                    $markerObj->formatStr(
-                                        $forumData['subtitle']
-                                    ),
-                                    $lConf['forum_description_stdWrap.'] ?? ''
-                                );
-
-                            $pidList = (string) (
-                                isset($contentRow) &&
-                                is_array($contentRow) &&
-                                $contentRow['pages'] ?
-                                    $contentRow['pages'] :
-                                    $forumData['uid']
+                            $markerArray['###FORUM_TITLE###'] = $forum_cObj->stdWrap(
+                                $markerObj->formatStr((string)($forumData['title'] ?? '')),
+                                is_array($lConf['forum_title_stdWrap.'] ?? null) ? $lConf['forum_title_stdWrap.'] : []
                             );
 
-                            $markerArray['###FORUM_POSTS###'] =
-                                $forum_cObj->stdWrap(
-                                    $modelObj->getNumPosts($pidList),
-                                    $lConf['forum_posts_stdWrap.'] ?? ''
-                                );
-                            $markerArray['###FORUM_THREADS###'] =
-                                $forum_cObj->stdWrap(
-                                    $modelObj->getNumThreads($pidList),
-                                    $lConf['forum_threads_stdWrap.'] ?? ''
-                                );
+                            $markerArray['###FORUM_DESCRIPTION###'] = $forum_cObj->stdWrap(
+                                $markerObj->formatStr((string)($forumData['subtitle'] ?? '')),
+                                is_array($lConf['forum_description_stdWrap.'] ?? null) ? $lConf['forum_description_stdWrap.'] : []
+                            );
+
+                            $pidList = (string)(
+                                is_array($contentRow) && !empty($contentRow['pages'])
+                                    ? $contentRow['pages']
+                                    : $forumData['uid']
+                            );
+
+                            $markerArray['###FORUM_POSTS###'] = $forum_cObj->stdWrap(
+                                $modelObj->getNumPosts($pidList),
+                                is_array($lConf['forum_posts_stdWrap.'] ?? null) ? $lConf['forum_posts_stdWrap.'] : []
+                            );
+                            $markerArray['###FORUM_THREADS###'] = $forum_cObj->stdWrap(
+                                $modelObj->getNumThreads($pidList),
+                                is_array($lConf['forum_threads_stdWrap.'] ?? null) ? $lConf['forum_threads_stdWrap.'] : []
+                            );
 
                             // Link to the forum (wrap)
-                            $pageLink =
-                                FrontendUtility::getTypoLink_URL(
-                                    $composite->getCObj(),
-                                    $forumData['uid'],
-                                    $linkParams,
-                                    '',
-                                    []
-                                );
-                            $wrappedSubpartContentArray['###LINK###'] =
-                                [
-                                    '<a href="' . htmlspecialchars($pageLink) . '">',
-                                    '</a>'
-                                ];
+                            $pageLink = FrontendUtility::getTypoLink_URL(
+                                $composite->getCObj(),
+                                $forumData['uid'],
+                                $linkParams,
+                                '',
+                                []
+                            );
+                            $wrappedSubpartContentArray['###LINK###'] = [
+                                '<a href="' . htmlspecialchars($pageLink) . '">',
+                                '</a>',
+                            ];
 
                             // LAST POST:
                             $lastPostInfo = $modelObj->getLastPost($pidList);
 
-                            if (
-                                !empty($lastPostInfo) &&
-                                is_array($lastPostInfo)
-                            ) {
+                            if (is_array($lastPostInfo) && $lastPostInfo !== []) {
                                 $forum_cObj->start($lastPostInfo, $modelObj->getTablename());
-                                $markerArray['###LAST_POST_AUTHOR###'] =
-                                    $forum_cObj->stdWrap(
-                                        $markerObj->formatStr($lastPostInfo['author']),
-                                        $lConf['last_post_author_stdWrap.'] ?? ''
-                                    );
-                                $markerArray['###LAST_POST_CITY###'] =
-                                    $local_cObj->stdWrap(
-                                        $markerObj->formatStr($lastPostInfo['city']),
-                                        $lConf['last_post_city_stdWrap.'] ?? ''
-                                    );
-                                $markerArray['###LAST_POST_DATE###'] =
-                                    $forum_cObj->stdWrap(
-                                        $modelObj->recentDate(
-                                            $lastPostInfo
-                                        ),
-                                        $conf['date_stdWrap.'] ?? ''
-                                    );
-                                $markerArray['###LAST_POST_TIME###'] =
-                                    $forum_cObj->stdWrap(
-                                        $modelObj->recentDate(
-                                            $lastPostInfo
-                                        ),
-                                        $conf['time_stdWrap.'] ?? ''
-                                    );
-                                $markerArray['###LAST_POST_AGE###'] =
-                                    $forum_cObj->stdWrap(
-                                        $modelObj->recentDate($lastPostInfo),
-                                        $conf['age_stdWrap.'] ?? ''
-                                    );
+                                $recentDate = $modelObj->recentDate($lastPostInfo);
+
+                                $markerArray['###LAST_POST_AUTHOR###'] = $forum_cObj->stdWrap(
+                                    $markerObj->formatStr((string)($lastPostInfo['author'] ?? '')),
+                                    is_array($lConf['last_post_author_stdWrap.'] ?? null) ? $lConf['last_post_author_stdWrap.'] : []
+                                );
+                                $markerArray['###LAST_POST_CITY###'] = $local_cObj->stdWrap(
+                                    $markerObj->formatStr((string)($lastPostInfo['city'] ?? '')),
+                                    is_array($lConf['last_post_city_stdWrap.'] ?? null) ? $lConf['last_post_city_stdWrap.'] : []
+                                );
+                                $markerArray['###LAST_POST_DATE###'] = $forum_cObj->stdWrap(
+                                    $recentDate,
+                                    is_array($conf['date_stdWrap.'] ?? null) ? $conf['date_stdWrap.'] : []
+                                );
+                                $markerArray['###LAST_POST_TIME###'] = $forum_cObj->stdWrap(
+                                    $recentDate,
+                                    is_array($conf['time_stdWrap.'] ?? null) ? $conf['time_stdWrap.'] : []
+                                );
+                                $markerArray['###LAST_POST_AGE###'] = $forum_cObj->stdWrap(
+                                    $recentDate,
+                                    is_array($conf['age_stdWrap.'] ?? null) ? $conf['age_stdWrap.'] : []
+                                );
+                                $overrulePIvars = array_merge(
+                                    $linkParams,
+                                    ['uid' => $lastPostInfo['uid']]
+                                );
                             } else {
                                 $markerArray['###LAST_POST_AUTHOR###'] = '';
                                 $markerArray['###LAST_POST_CITY###'] = '';
                                 $markerArray['###LAST_POST_DATE###'] = '';
                                 $markerArray['###LAST_POST_TIME###'] = '';
                                 $markerArray['###LAST_POST_AGE###'] = '';
-                            }
-
-                            $overrulePIvars = null;
-                            if (
-                                !empty($lastPostInfo) &&
-                                is_array($lastPostInfo)
-                            ) {
-                                // Link to the last post
-                                $overrulePIvars =
-                                    array_merge(
-                                        $linkParams,
-                                        ['uid' => $lastPostInfo['uid']]
-                                    );
-                            } else {
-                                // Link to the last post
                                 $overrulePIvars = $linkParams;
                             }
-                            $pageLink =
-                                FrontendUtility::getTypoLink_URL(
-                                    $composite->getCObj(),
-                                    $contentRow['pid'] ?? 0,
-                                    $overrulePIvars,
-                                    '',
-                                    []
-                                );
-                            $wrappedSubpartContentArray['###LINK_LAST_POST###'] =
-                                [
-                                    '<a href="' . htmlspecialchars($pageLink) . '">',
-                                    '</a>'
-                                ];
+
+                            $pageLink = FrontendUtility::getTypoLink_URL(
+                                $composite->getCObj(),
+                                $contentRow['pid'] ?? 0,
+                                $overrulePIvars,
+                                '',
+                                []
+                            );
+                            $wrappedSubpartContentArray['###LINK_LAST_POST###'] = [
+                                '<a href="' . htmlspecialchars($pageLink) . '">',
+                                '</a>',
+                            ];
 
                             // Add result
-                            $subpartContent .=
-                                $templateService->substituteMarkerArrayCached(
-                                    $out,
-                                    $markerArray,
-                                    [],
-                                    $wrappedSubpartContentArray
-                                );
+                            $subpartContent .= $templateService->substituteMarkerArrayCached(
+                                $out,
+                                $markerArray,
+                                [],
+                                $wrappedSubpartContentArray
+                            );
 
-                            // Rendering the most recent posts
+                                                        // Rendering the most recent posts
                             if (
-                                count($postHeader) &&
+                                count($postHeader) > 0 &&
                                 !empty($lConf['numberOfRecentPosts'])
                             ) {
-                                $recentPosts =
-                                    $modelObj->getMostRecentPosts(
-                                        (string) $forumData['uid'],
-                                        intval($lConf['numberOfRecentPosts']),
-                                        intval($lConf['numberOfRecentDays'] ?? 0)
-                                    );
+                                $recentPosts = $modelObj->getMostRecentPosts(
+                                    (string)$forumData['uid'],
+                                    (int)$lConf['numberOfRecentPosts'],
+                                    (int)($lConf['numberOfRecentDays'] ?? 0)
+                                );
 
                                 $c_post = 0;
-                                foreach($recentPosts as $recentPost) {
+                                foreach ($recentPosts as $recentPost) {
                                     $out = $postHeader[$c_post % count($postHeader)];
                                     $c_post++;
                                     $forum_cObj->start($recentPost, $modelObj->getTablename());
 
-                                    // Clear:
                                     $markerArray = [];
                                     $wrappedSubpartContentArray = [];
 
-                                    // markers:
-                                    $markerArray['###POST_TITLE###'] =
+                                    $markerArray['###POST_TITLE###'] = $forum_cObj->stdWrap(
+                                        $markerObj->formatStr((string)($recentPost['subject'] ?? '')),
+                                        is_array($lConf['post_title_stdWrap.'] ?? null) ? $lConf['post_title_stdWrap.'] : []
+                                    );
+                                    $markerArray['###POST_CONTENT###'] = $markerObj->substituteEmoticons(
                                         $forum_cObj->stdWrap(
-                                            $markerObj->formatStr(
-                                                $recentPost['subject']
-                                            ),
-                                            $lConf['post_title_stdWrap.'] ?? ''
-                                        );
-                                    $markerArray['###POST_CONTENT###'] =
-                                        $markerObj->substituteEmoticons(
-                                            $forum_cObj->stdWrap(
-                                                $markerObj->formatStr(
-                                                    $recentPost['message']
-                                                ),
-                                                $lConf['post_content_stdWrap.'] ?? ''
-                                            )
-                                        );
-                                    $markerArray['###POST_REPLIES###'] =
-                                        $forum_cObj->stdWrap(
-                                            $modelObj->getNumReplies(
-                                                (string) $recentPost['pid'],
-                                                $recentPost['uid']
-                                            ),
-                                            $lConf['post_replies_stdWrap.'] ?? ''
-                                        );
-                                    $markerArray['###POST_AUTHOR###'] =
-                                        $forum_cObj->stdWrap(
-                                            $markerObj->formatStr(
-                                                $recentPost['author']
-                                            ),
-                                            $lConf['post_author_stdWrap.'] ?? ''
-                                        );
-                                    $markerArray['###POST_DATE###'] =
-                                        $forum_cObj->stdWrap(
-                                            $modelObj->recentDate(
-                                                $recentPost
-                                            ),
-                                            $conf['date_stdWrap.'] ?? ''
-                                        );
-                                    $markerArray['###POST_TIME###'] =
-                                        $forum_cObj->stdWrap(
-                                            $modelObj->recentDate(
-                                                $recentPost
-                                            ),
-                                            $conf['time_stdWrap.'] ?? ''
-                                        );
-                                    $markerArray['###POST_AGE###'] =
-                                        $forum_cObj->stdWrap(
-                                            $modelObj->recentDate(
-                                                $recentPost
-                                            ),
-                                            $conf['age_stdWrap.'] ?? ''
-                                        );
+                                            $markerObj->formatStr((string)($recentPost['message'] ?? '')),
+                                            is_array($lConf['post_content_stdWrap.'] ?? null) ? $lConf['post_content_stdWrap.'] : []
+                                        )
+                                    );
+                                    $markerArray['###POST_REPLIES###'] = $forum_cObj->stdWrap(
+                                        $modelObj->getNumReplies(
+                                            (string)$recentPost['pid'],
+                                            $recentPost['uid']
+                                        ),
+                                        is_array($lConf['post_replies_stdWrap.'] ?? null) ? $lConf['post_replies_stdWrap.'] : []
+                                    );
+                                    $markerArray['###POST_AUTHOR###'] = $forum_cObj->stdWrap(
+                                        $markerObj->formatStr((string)($recentPost['author'] ?? '')),
+                                        is_array($lConf['post_author_stdWrap.'] ?? null) ? $lConf['post_author_stdWrap.'] : []
+                                    );
 
-                                    // Link to the post:
-                                    $local_cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
-                                    $local_cObj->start([]);
-                                    $local_cObj->setCurrentVal($recentPost['pid']);
-                                    $temp_conf = $composite->getTypolinkConf();
-                                    $temp_conf['additionalParams'] .= '&tt_board_uid=' . $recentPost['uid'];
-                                    $temp_conf['no_cache'] = !$allowCaching;
+                                    $postRecentDate = $modelObj->recentDate($recentPost);
+                                    $markerArray['###POST_DATE###'] = $forum_cObj->stdWrap(
+                                        $postRecentDate,
+                                        is_array($conf['date_stdWrap.'] ?? null) ? $conf['date_stdWrap.'] : []
+                                    );
+                                    $markerArray['###POST_TIME###'] = $forum_cObj->stdWrap(
+                                        $postRecentDate,
+                                        is_array($conf['time_stdWrap.'] ?? null) ? $conf['time_stdWrap.'] : []
+                                    );
+                                    $markerArray['###POST_AGE###'] = $forum_cObj->stdWrap(
+                                        $postRecentDate,
+                                        is_array($conf['age_stdWrap.'] ?? null) ? $conf['age_stdWrap.'] : []
+                                    );
 
-                                    $separator = md5(microtime());
-                                    $wrappedSubpartContentArray['###LINK###'] =
-                                        explode(
-                                            $separator,
-                                            $local_cObj->typoLink($separator, $temp_conf)
-                                        );
+                                    $overrulePIvars = array_merge(
+                                        $linkParams,
+                                        ['uid' => $recentPost['uid']]
+                                    );
+                                    $pageLink = FrontendUtility::getTypoLink_URL(
+                                        $composite->getCObj(),
+                                        $recentPost['pid'],
+                                        $overrulePIvars,
+                                        '',
+                                        []
+                                    );
+                                    $wrappedSubpartContentArray['###LINK###'] = [
+                                        '<a href="' . htmlspecialchars($pageLink) . '">',
+                                        '</a>',
+                                    ];
 
-                                    $overrulePIvars =
-                                        array_merge(
-                                            $linkParams,
-                                            ['uid' => $recentPost['uid']]
-                                        );
-
-                                    $pageLink =
-                                        FrontendUtility::getTypoLink_URL(
-                                            $composite->getCObj(),
-                                            $recentPost['pid'],
-                                            $overrulePIvars,
-                                            '',
-                                            []
-                                        );
-                                    $wrappedSubpartContentArray['###LINK###'] =
-                                        [
-                                            '<a href="' . htmlspecialchars($pageLink) . '">',
-                                            '</a>'
-                                        ];
-
-                                    $subpartContent .=
-                                        $templateService->substituteMarkerArrayCached(
-                                            $out,
-                                            $markerArray,
-                                            [],
-                                            $wrappedSubpartContentArray
-                                        );
+                                    $subpartContent .= $templateService->substituteMarkerArrayCached(
+                                        $out,
+                                        $markerArray,
+                                        [],
+                                        $wrappedSubpartContentArray
+                                    );
                                 }
                             }
                         }
                     }
+
                     if ($forumlist) {
                         break;
                     }
-                } // foreach ($categories)
+                }
 
-                // Substitution:
-                $content =
-                    $templateService->substituteSubpart(
-                        $templateCode,
-                        '###CONTENT###',
-                        $subpartContent
-                    ) ;
+                // Substitution
+                $content = $templateService->substituteSubpart(
+                    $templateCode,
+                    '###CONTENT###',
+                    $subpartContent
+                );
             } else {
                 $content = false;
                 $composite->setErrorMessage(

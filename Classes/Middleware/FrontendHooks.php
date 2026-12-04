@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JambageCom\TtBoard\Middleware;
 
 /*
@@ -14,26 +16,21 @@ namespace JambageCom\TtBoard\Middleware;
  *
  * The TYPO3 project - inspiring people to share!
  */
-use JambageCom\Div2007\Captcha\Freecap;
+
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-use TYPO3\CMS\Core\Utility\GeneralUtility;
+use JambageCom\Div2007\Captcha\Freecap;
 
 /**
  * Stores the original request for an Ajax call before processing a request for the TYPO3 Frontend.
- *
  */
 class FrontendHooks implements MiddlewareInterface
 {
     /**
      * Hook to initialize the current captcha
-     *
-     * @param ServerRequestInterface $request
-     * @param RequestHandlerInterface $handler
-     * @return ResponseInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {

@@ -487,13 +487,13 @@ class TtBoard implements SingletonInterface
     }
 
     /**
-    * Most recent posts.
-    *
-    * Returns an array with records
-    */
+     * Most recent posts.
+     *
+     * Returns an array with records
+     */
     public function getMostRecentPosts(string $pidList, int $number, int $days = 300)
     {
-        $pageIds =  GeneralUtility::intExplode(',', (string) $pidList, true);
+        $pageIds = GeneralUtility::intExplode(',', (string)$pidList, true);
 
         $queryBuilder = $this->getQueryBuilder();
         $queryBuilder->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class));
@@ -535,12 +535,11 @@ class TtBoard implements SingletonInterface
     }
 
     /**
-    * Get root parent of a tt_board record by uid or reference.
-    */
+     * Get root parent of a tt_board record by uid or reference.
+     */
     public function getRootParent($uid, $ref = '', $limit = 99, $calllevel = 0)
     {
         $result = false;
-        $error = false;
         $row = null;
         $rows = null;
         $queryBuilder = $this->getQueryBuilder();
@@ -548,26 +547,24 @@ class TtBoard implements SingletonInterface
 
         if ($uid) {
             $field = 'uid';
-            $value = $uid;
+            $value = (int)$uid;
             $type = Connection::PARAM_INT;
         } elseif ($ref != '') {
             $field = 'reference';
-            $value = $ref;
-            $type = Conncetion::PARAM_STR;
+            $value = (string)$ref;
+            $type = Connection::PARAM_STR;
         } else {
             return false;
         }
 
-        if (
-            $limit > 0
-        ) {
+        if ($limit > 0) {
             $queryBuilder
                 ->select('*')
                 ->from($this->getTablename())
                 ->where(
                     $queryBuilder->expr()->eq(
                         $field,
-                        $queryBuilder->createNamedParameter($uid, $type)
+                        $queryBuilder->createNamedParameter($value, $type)
                     )
                 )
                 ->setMaxResults(1);
@@ -606,12 +603,12 @@ class TtBoard implements SingletonInterface
     }
 
     /**
-    * Returns next or prev thread in a tree
-    */
+     * Returns next or prev thread in a tree
+     */
     public function getThreadRoot($pidList, $crdate, $type = 'next')
     {
         $result = null;
-        $pageIds =  GeneralUtility::intExplode(',', (string) $pidList, true);
+        $pageIds = GeneralUtility::intExplode(',', (string)$pidList, true);
         $crdate = intval($crdate);
 
         $queryBuilder = $this->getQueryBuilder();
@@ -664,7 +661,7 @@ class TtBoard implements SingletonInterface
         );
 
         $queryBuilder
-            ->orderBy('crdate', ($type != 'next' ? '' : 'DESC'))
+            ->orderBy('crdate', ($type != 'next' ? 'ASC' : 'DESC'))
             ->setMaxResults(1);
 
         $rows = $queryBuilder
@@ -874,8 +871,8 @@ class TtBoard implements SingletonInterface
     }
 
     /**
-    * Get a record tree of forum items
-    */
+     * Get a record tree of forum items
+     */
     public function getRecordTree(
         &$theRows,
         $parent,
@@ -886,7 +883,7 @@ class TtBoard implements SingletonInterface
     ): void {
         $queryBuilder = $this->getQueryBuilder();
         $queryBuilder->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class));
-        $pageIds =  GeneralUtility::intExplode(',', (string) $pidList, true);
+        $pageIds = GeneralUtility::intExplode(',', (string)$pidList, true);
 
         if ($treeMarks != '') {
             $treeMarks .= ',';
@@ -918,8 +915,8 @@ class TtBoard implements SingletonInterface
             $this->addQueryParameter($queryBuilder, $whereCount, $whereRef);
         }
 
-        $numberRows = $counter = 0;
-        $numberRows = $queryBuilder
+        $counter = 0;
+        $numberRows = (int)$queryBuilder
             ->executeQuery()
             ->fetchOne();
 
@@ -928,22 +925,24 @@ class TtBoard implements SingletonInterface
             ->orderBy('crdate', ($recentAtEnd ? 'ASC' : 'DESC'));
 
         $statement = $queryBuilder->executeQuery();
-        $prevUid = end(array_keys($theRows));
+        $prevUid = array_key_last($theRows);
 
-        if (empty($theRows[$prevUid]['treeMarks'])) {
-            $theRows[$prevUid]['treeMarks'] = '';
-        } else {
-            $theRows[$prevUid]['treeMarks'] .= ',';
+        if ($prevUid !== null && isset($theRows[$prevUid])) {
+            if (empty($theRows[$prevUid]['treeMarks'])) {
+                $theRows[$prevUid]['treeMarks'] = '';
+            } else {
+                $theRows[$prevUid]['treeMarks'] .= ',';
+            }
+
+            $theRows[$prevUid]['treeMarks'] .=
+                (
+                    $numberRows ?
+                    TreeMark::THREAD :
+                    TreeMark::END
+                );
         }
 
-        $theRows[$prevUid]['treeMarks'] .=
-            (
-                $numberRows ?
-                TreeMark::THREAD :
-                TreeMark::END
-            );
-
-        while ($row = ($statement->fetchAssociative())) {
+        while ($row = $statement->fetchAssociative()) {
             $counter++;
             $uid = $row['uid'];
 
@@ -960,8 +959,10 @@ class TtBoard implements SingletonInterface
                 );
 
             // prev/next item:
-            $theRows[$prevUid]['nextUid'] = $uid;
-            $row['prevUid'] = $theRows[$prevUid]['uid'];
+            if ($prevUid !== null && isset($theRows[$prevUid])) {
+                $theRows[$prevUid]['nextUid'] = $uid;
+                $row['prevUid'] = $theRows[$prevUid]['uid'];
+            }
             $theRows[$uid] = $row;
 
             // get the branch
@@ -978,13 +979,13 @@ class TtBoard implements SingletonInterface
     }
 
     /**
-    * Returns ORDER BY field
-    */
+     * Returns ORDER BY field
+     */
     public static function orderBy($desc = '', $stringFormat = true)
     {
         $result = [];
         $result[] = 'crdate ';
-        if (in_array($desc, ['ASC', 'DESC'])) {
+        if (in_array($desc, ['ASC', 'DESC'], true)) {
             $result[] = $desc;
         }
         if ($stringFormat) {
@@ -994,10 +995,10 @@ class TtBoard implements SingletonInterface
     }
 
     /**
-    * Returns recent date from a tt_board record
-    */
+     * Returns recent date from a tt_board record
+     */
     public static function recentDate($row)
     {
-        return $row['tstamp'];
+        return $row['tstamp'] ?? 0;
     }
 }
