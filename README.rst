@@ -52,5 +52,6 @@ Since version 1.18.0 you must execute the Upgrade Wizard in the TYPO3 Install To
    :target: https://extensions.typo3.org/extension/tt_board
 .. |Monthly Downloads| image:: https://poser.pugx.org/jambagecom/tt-board/d/monthly
    :target: https://packagist.org/packages/jambagecom/tt-board
-.. |Latest Stable Version| image:: https://pugx.org
+.. |Latest Stable Version| image:: https://poser.pugx.org/jambagecom/tt-board/v
    :target: https://packagist.org/packages/jambagecom/tt-board
+
