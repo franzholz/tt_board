@@ -28,14 +28,14 @@ namespace JambageCom\TtBoard\Controller;
 *  This copyright notice MUST APPEAR in all copies of the script!
 ***************************************************************/
 
-use JambageCom\Div2007\Utility\ConfigUtility;
-use JambageCom\TtBoard\Domain\Composite;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Attribute\AsAllowedCallable;
 use TYPO3\CMS\Core\Configuration\FlexForm\FlexFormTools;
 use TYPO3\CMS\Core\Utility\ArrayUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
+use JambageCom\Div2007\Utility\ConfigUtility;
+use JambageCom\TtBoard\Domain\Composite;
 
 /**
  * Creates a forum/board in tree or list style
@@ -120,7 +120,7 @@ class RegisterPluginController
         $this->conf = $conf;
         $this->initializePiVars($request);
 
-        $codeArray = $this->getCodeArray($conf);
+        $codeArray = $this->getCodeArray($conf, $request);
         $allowCaching = !empty($conf['allowCaching']) ? 1 : 0;
 
         foreach ($codeArray as $theCode) {
@@ -163,10 +163,11 @@ class RegisterPluginController
             ];
 
             if ($this->cObj !== null) {
-                $content .= $this->cObj->cObjGetSingle(
+                $subContent = $this->cObj->cObjGetSingle(
                     $setupCode,
                     $newSetup
                 );
+                $content .= $subContent;
             }
         }
 
@@ -225,7 +226,7 @@ class RegisterPluginController
         );
     }
 
-    public function getCodeArray(array $conf): array
+    public function getCodeArray(array $conf, ServerRequestInterface $request): array
     {
         $flexFormSettings = [];
         $piFlexForm = $this->cObj?->data['pi_flexform'] ?? '';
@@ -236,7 +237,7 @@ class RegisterPluginController
         }
 
         $code = ConfigUtility::getCodeFromFFvalue(
-            $this->cObj,
+            $request,
             $flexFormSettings,
             $conf['code'] ?? '',
             is_array($conf['code.'] ?? null) ? $conf['code.'] : [],

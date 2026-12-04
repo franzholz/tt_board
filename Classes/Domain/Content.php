@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace JambageCom\TtBoard\Domain;
@@ -15,9 +16,10 @@ namespace JambageCom\TtBoard\Domain;
  *
  * The TYPO3 project - inspiring people to share!
  */
-use TYPO3\CMS\Core\SingletonInterface;
+
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\Query\Restriction\FrontendRestrictionContainer;
+use TYPO3\CMS\Core\SingletonInterface;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use JambageCom\Div2007\Api\Frontend;
@@ -26,25 +28,19 @@ use JambageCom\Div2007\Database\QueryBuilderApi;
 /**
  * Function library for pages
  *
- * @author	Kasper Skårhøj  <kasperYYYY@typo3.com>
- * @author	Franz Holzinger <franz@ttproducts.de>
+ * @author Kasper Skårhøj <kasperYYYY@typo3.com>
+ * @author Franz Holzinger <franz@ttproducts.de>
  */
-
-
 class Content implements SingletonInterface
 {
-    protected $tablename = 'tt_content';
-
+    protected string $tablename = 'tt_content';
 
     /**
-    * Returns the content record
-    */
-    public function getRecord($pid)
+     * Returns the content record
+     */
+    public function getRecord(int|string $pid): array|false
     {
-        $result = null;
-
-        $api =
-            GeneralUtility::makeInstance(Frontend::class);
+        $api = GeneralUtility::makeInstance(Frontend::class);
         $sys_language_uid = $api->getLanguageId();
 
         $queryBuilder = QueryBuilderApi::getQueryBuilder($this->tablename);
@@ -52,7 +48,7 @@ class Content implements SingletonInterface
         $queryBuilder->select('*')
             ->from($this->tablename)
             ->where(
-                $queryBuilder->expr()->eq('pid', $queryBuilder->createNamedParameter($pid, Connection::PARAM_INT))
+                $queryBuilder->expr()->eq('pid', $queryBuilder->createNamedParameter((int)$pid, Connection::PARAM_INT))
             )
             ->andWhere(
                 $queryBuilder->expr()->in('CType', $queryBuilder->createNamedParameter(['ttboard_tree', 'ttboard_list'], Connection::PARAM_STR_ARRAY))
@@ -63,8 +59,6 @@ class Content implements SingletonInterface
             ->setMaxResults(1);
 
         $statement = $queryBuilder->executeQuery();
-        $result = $statement->fetchAssociative();
-
-        return $result;
-    } //getRecord
+        return $statement->fetchAssociative();
+    }
 }

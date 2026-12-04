@@ -16,11 +16,12 @@ namespace JambageCom\TtBoard\View;
  * The TYPO3 project - inspiring people to share!
  */
 
-use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
+use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Service\MarkerBasedTemplateService;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\PathUtility;
+use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 
 use JambageCom\Div2007\Base\BrowserBase;
 use JambageCom\Div2007\Base\TranslationBase;
@@ -97,8 +98,11 @@ class Marker
             );
         }
 
-        $markerArray['###PATH###'] = PathUtility::stripPathSitePrefix(
-            ExtensionManagementUtility::extPath($extensionKey)
+        $markerArray['###PATH###'] = '/' . ltrim(
+            PathUtility::stripPathSitePrefix(
+                ExtensionManagementUtility::extPath($extensionKey)
+            ),
+            '/'
         );
 
         if (is_array($conf['marks.'] ?? null)) {
@@ -215,26 +219,53 @@ class Marker
         }
     }
 
-        public function getColumnMarkers(array &$markerArray, object $languageObj): void
+    public function getColumnMarkers(array &$markerArray, object $languageObj): void
     {
         $locallang = $languageObj->getLocallang();
-        $languages = [TranslationBase::DEFAULT_LANGUAGE, TranslationBase::EN_LANGUAGE];
+        $typo3Version = GeneralUtility::makeInstance(Typo3Version::class);
 
-        foreach ($languages as $language) {
-            if (
-                isset($locallang[$language]) &&
-                is_array($locallang[$language])
-            ) {
-                foreach ($locallang[$language] as $key => $langArray) {
-                    if (str_starts_with((string)$key, 'board')) {
-                        $text = (string)$languageObj->getLabel($key);
-                        $markerArray['###' . strtoupper((string)$key) . '###'] = htmlspecialchars($text);
+        if ($typo3Version->getMajorVersion() >= 14) {
+            $currentLangKey = (string)$languageObj->getLocalLangKey();
+            $languages = array_unique(array_filter([
+                $currentLangKey,
+                TranslationBase::EN_LANGUAGE,
+                TranslationBase::DEFAULT_LANGUAGE,
+            ]));
+
+            if (is_array($locallang)) {
+                foreach ($languages as $language) {
+                    if (isset($locallang[$language]) && is_array($locallang[$language])) {
+                        foreach ($locallang[$language] as $key => $value) {
+                            if (stripos((string)$key, 'board') === 0) {
+                                $markerName = '###' . strtoupper((string)$key) . '###';
+                                if (!isset($markerArray[$markerName])) {
+                                    $text = (string)$languageObj->getLabel((string)$key);
+                                    $markerArray[$markerName] = htmlspecialchars($text);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            $languages = [TranslationBase::DEFAULT_LANGUAGE, TranslationBase::EN_LANGUAGE];
+
+            foreach ($languages as $language) {
+                if (
+                    isset($locallang[$language]) &&
+                    is_array($locallang[$language])
+                ) {
+                    foreach ($locallang[$language] as $key => $langArray) {
+                        if (strpos((string)$key, 'board') === 0) {
+                            $text = (string)$languageObj->getLabel((string)$key);
+                            $markerArray['###' . strtoupper((string)$key) . '###'] = htmlspecialchars($text);
+                        }
                     }
                 }
             }
         }
 
-        $markerArray['###BUTTON_SEARCH###'] = $languageObj->getLabel('button_search');
+        $markerArray['###BUTTON_SEARCH###'] = (string)$languageObj->getLabel('button_search');
     }
 
     public function getIconMarkers(array &$markerArray, array $iconConfig): void
@@ -246,14 +277,20 @@ class Marker
                 continue;
             }
             $config = is_array($iconConfig[$type . '.'] ?? null) ? $iconConfig[$type . '.'] : [];
-            if (!empty($config['file'])) {
-                $config['file'] = ExtensionUtility::getExtensionFilePath(
-                    $config['file'],
-                    true
-                );
+            if (!empty($config['file']) && str_starts_with((string)$config['file'], 'EXT:')) {
+                $config['file'] = PathUtility::getPublicResourceWebPath((string)$config['file']);
             }
             $contentObject = $local_cObj->getContentObject((string)$renderType);
-            $imageHtml = $contentObject !== null ? $contentObject->render($config) : '';
+            if ($contentObject !== null) {
+                $imageHtml = $contentObject->render($config);
+                $imageHtml = preg_replace(
+                    '/src="(?!\/|https?:\/\/)/i',
+                    'src="/',
+                    $imageHtml
+                ) ?? $imageHtml;
+            } else {
+                $imageHtml = '';
+            }
             $markerArray['###IMAGE_' . strtoupper((string)$type) . '###'] = $imageHtml;
         }
     }
@@ -316,8 +353,17 @@ class Marker
                         isset($substitute['destination'])
                     ) {
                         $source = (string)$substitute['source'];
-                        $image['file'] = $conf['emoticons.']['path'] . $substitute['destination'];
+                        $file = (string)$conf['emoticons.']['path'] . (string)$substitute['destination'];
+                        if (str_starts_with($file, 'EXT:')) {
+                            $file = PathUtility::getPublicResourceWebPath($file);
+                        }
+                        $image['file'] = $file;
                         $destination = $contentObject->render($image);
+                        $destination = preg_replace(
+                            '/src="(?!\/|https?:\/\/)/i',
+                            'src="/',
+                            $destination
+                        ) ?? $destination;
                         $str = str_replace($source, $destination, $str);
                     }
                 }

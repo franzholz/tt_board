@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace JambageCom\TtBoard\View;
@@ -16,7 +17,7 @@ namespace JambageCom\TtBoard\View;
 *  (at your option) any later version.
 *
 *  The GNU General Public License can be found at
-*  http://www.gnu.org/copyleft/gpl.html.
+*  http://gnu.org.
 *  A copy is found in the textfile GPL.txt and important notices to the license
 *  from the author is found in LICENSE.txt distributed with these scripts.
 *
@@ -39,9 +40,8 @@ namespace JambageCom\TtBoard\View;
  */
 use TYPO3\CMS\Core\SingletonInterface;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Core\Utility\PathUtility;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
-
-use JambageCom\Div2007\Utility\ExtensionUtility;
 
 use JambageCom\TtBoard\Constants\TreeMark;
 use JambageCom\TtBoard\Domain\TtBoard;
@@ -73,6 +73,8 @@ class Tree implements SingletonInterface
     ) {
         $this->dataModel = $dataModel;
 
+        debug($iconConfig, 'Tree::__construct -> $iconConfig');
+
         $local_cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
         if (isset($GLOBALS['TYPO3_REQUEST'])) {
             $local_cObj->setRequest($GLOBALS['TYPO3_REQUEST']);
@@ -89,16 +91,27 @@ class Tree implements SingletonInterface
                 isset($iconConfig[$joinType . '.']['file'])
             ) {
                 $config = $iconConfig[$joinType . '.'];
-                $config['file'] = ExtensionUtility::getExtensionFilePath(
-                    $config['file'],
-                    true
-                );
+                if (str_starts_with((string)$config['file'], 'EXT:')) {
+                    $config['file'] = PathUtility::getPublicResourceWebPath((string)$config['file']);
+                }
                 $contentObject = $local_cObj->getContentObject((string)$iconConfig[$joinType]);
                 if ($contentObject !== null) {
-                    $this->treeIcons[$joinConstant] = $contentObject->render($config);
+                    $rendered = $contentObject->render($config);
+                    debug([
+                        'joinType' => $joinType,
+                        'file' => $config['file'],
+                        'rendered_before' => $rendered,
+                    ], 'Tree::__construct -> icon render');
+                    $this->treeIcons[$joinConstant] = preg_replace(
+                        '/src="(?!\/|https?:\/\/)/i',
+                        'src="/',
+                        $rendered
+                    ) ?? $rendered;
                 }
             }
         }
+
+        debug($this->treeIcons, 'Tree::__construct -> final $this->treeIcons');
     }
 
     public function getDataModel(): TtBoard

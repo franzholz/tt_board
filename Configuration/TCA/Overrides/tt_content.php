@@ -34,8 +34,9 @@ defined('TYPO3') || die('Access denied.');
 
         // TYPO3 v14: CType signature is passed as the first argument
         ExtensionManagementUtility::addPiFlexFormValue(
-            $pluginSignature,
+            '*',
             'FILE:EXT:' . $extensionKey . '/Configuration/FlexForms/flexform_ds_pi_' . $pluginType . '.xml',
+            $pluginSignature,
         );
     }
 })('tt_board');

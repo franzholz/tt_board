@@ -463,6 +463,7 @@ window.addEventListener("load", addListeners);
                 if (is_array($lConf['dataArray.'] ?? null)) {
                     ksort($lConf['dataArray.']);
                 }
+
                 $out = $cObj->cObjGetSingle('FORM', $lConf);
                 $content .= $out;
             }

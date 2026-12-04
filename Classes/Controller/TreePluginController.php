@@ -53,7 +53,7 @@ class TreePluginController extends RegisterPluginController
     /**
      * @var string
      */
-    protected $prefixId = 'tt_board_tree';
+    protected string $prefixId = 'tt_board_tree';
 
 
 }
